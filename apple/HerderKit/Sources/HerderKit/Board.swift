@@ -407,6 +407,11 @@ struct BoardView: View {
             tree.toggleArchived(fleet: fleet, undoManager: undoManager)
         }
         .equatable()
+        #if os(iOS)
+        // iOS takes an equatable row's list-row settings only from outside it: inside, its
+        // separators and black cell background came back.
+        .taskListRow()
+        #endif
         .onAppear { Launch.mark(.content) }
     }
 }
@@ -577,6 +582,7 @@ struct BoardSortMenu: View {
             }
         }
         .modifier(HeaderMenuStyle(applies: inHeader))
+        .accessibilityLabel("Sort: \(sort.title)")
         .accessibilityIdentifier("board-sort")
         .help("Sort the list: \(sort.title)")
     }
@@ -738,10 +744,14 @@ private struct TaskRow: View {
     let toggle: () -> Void
     @State private var hovering = false
     @Environment(\.sessionPath) private var path
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let state = tree.state
         let line = tree.line(context: context, asked: asked)
+        // At the accessibility sizes the age goes under the title, which takes every line it
+        // needs: beside it, on an iPhone mini, the title was "Fix the flaky c…".
+        let large = typeSize.isAccessibilitySize
         HStack(alignment: .top, spacing: 10) {
             TaskGlyph(state: state).padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
@@ -749,7 +759,7 @@ private struct TaskRow: View {
                     Text(tree.lead.title)
                         .font(Theme.title)
                         .foregroundStyle(Theme.text)
-                        .lineLimit(2)
+                        .lineLimit(large ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         // The row's one element for VoiceOver and UI tests; the agents and the
                         // check stay buttons of their own.
@@ -757,7 +767,7 @@ private struct TaskRow: View {
                             + (tree.lastActive.map { ", \(RelativeTime.text($0))" } ?? ""))
                         .accessibilityAddTraits(selection?.wrappedValue == tree.id ? [.isButton, .isSelected] : .isButton)
                         .accessibilityAction { open() }
-                    trailing
+                    if !large { trailing }
                 }
                 HStack(spacing: 4) {
                     if !line.isEmpty {
@@ -769,6 +779,7 @@ private struct TaskRow: View {
                     }
                     if tree.agentCount > 0 { agents(after: !line.isEmpty) }
                 }
+                if large { trailing }
             }
         }
         .padding(.vertical, 8)
